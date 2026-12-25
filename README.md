@@ -40,7 +40,7 @@ A PDF goes through these steps:
 2. The text is cut into chunks of 180 words, with 30 words of overlap.
 3. `all-MiniLM-L6-v2` turns each chunk into an embedding.
 4. Your question is embedded the same way and compared with every chunk by cosine similarity.
-5. The top five chunks go to the model with your question.
+5. The top five chunks go to the model with your question. For a summary, ten more chunks spread evenly over the document go with them.
 
 ## Problems I ran into
 
@@ -123,7 +123,7 @@ With the admin password you can change the system prompt, temperature, top-p and
 
 - There is no login. Chats belong to one browser, and clearing cookies starts a new history.
 - PDFs and images are kept only while the page is open. After a refresh the chat is still there, but you need to attach the file again.
-- A summary of a long PDF uses only the five closest chunks, so it can miss parts of the document.
+- A summary of a long PDF uses up to 15 chunks spread from start to end. It can still miss details, and the app shows how many parts it used.
 - Scanned PDFs have no text to read. Attach a page as an image instead.
 - The live app runs on free API plans, so it can hit a rate limit.
 
@@ -133,7 +133,7 @@ Messages and the matching parts of your PDFs are sent to Groq, images to Gemini 
 
 ## Next steps
 
-- Summarize the whole PDF, section by section
+- Read every part of a long PDF for a summary, section by section
 - Show page numbers with answers from a PDF
 - Add unit tests for chunking, history trimming and search detection
 - Add login
