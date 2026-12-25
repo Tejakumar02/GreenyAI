@@ -4,7 +4,7 @@ An AI chat app that answers questions about your PDFs, describes images and sear
 
 [![Live app](https://img.shields.io/badge/Live_app-greenyai.streamlit.app-006241?style=for-the-badge&logo=streamlit&logoColor=white)](https://greenyai.streamlit.app/)
 
-![GreenyAI home screen](assets/screenshot.png)
+![GreenyAI answering a question about a PDF](assets/screenshot-pdf.png)
 
 ## What it does
 
@@ -14,6 +14,10 @@ An AI chat app that answers questions about your PDFs, describes images and sear
 - Search the web with Tavily. Turn it on with the globe button, or let the app start a search when you ask for something like "latest news" or "weather today". The links are listed under the reply.
 - Come back to old chats. Messages are saved in Supabase and tied to a cookie in your browser.
 - Download a chat as a text file.
+
+The home screen:
+
+![GreenyAI home screen](assets/screenshot.png)
 
 ## How it works
 
