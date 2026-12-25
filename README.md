@@ -1,172 +1,139 @@
 # 🍃 GreenyAI
 
-GreenyAI is a full-featured, dark-themed AI chat assistant built with **Streamlit**. It combines fast LLM chat (via **Groq**), document Q&A (**RAG over PDFs**), image understanding (**Gemini Vision**), live web search (**Tavily**), and persistent multi-chat history (**Supabase**) — all wrapped in a custom ChatGPT-style UI.
+An AI chat app that answers questions about your PDFs, describes images and searches the web with sources. I built and deployed it on my own with Python and Streamlit.
 
-[![Live App](https://img.shields.io/badge/Live_App-greenyai.streamlit.app-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://greenyai.streamlit.app/)
+[![Live app](https://img.shields.io/badge/Live_app-greenyai.streamlit.app-006241?style=for-the-badge&logo=streamlit&logoColor=white)](https://greenyai.streamlit.app/)
 
-![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B)
-![License](https://img.shields.io/badge/License-MIT-green)
+![GreenyAI home screen](assets/screenshot.png)
 
-👉 **Try it live:** [greenyai.streamlit.app](https://greenyai.streamlit.app/)
+## What it does
 
-![GreenyAI screenshot](assets/screenshot.png)
+- Chat with a model you pick in the sidebar: GPT-OSS 20B, GPT-OSS 120B or Qwen 3.8 27B, all through Groq. Replies stream as they are written.
+- Ask questions about a PDF. The app finds the five parts of the document closest to your question and sends only those to the model.
+- Ask questions about an image. Gemini reads it and answers.
+- Search the web with Tavily. Turn it on with the globe button, or let the app start a search when you ask for something like "latest news" or "weather today". The links are listed under the reply.
+- Come back to old chats. Messages are saved in Supabase and tied to a cookie in your browser.
+- Download a chat as a text file.
 
----
+## How it works
 
-## ✨ Features
+```mermaid
+flowchart LR
+    U[Your message] --> C{What is selected?}
+    C -->|Nothing| G[Groq: GPT-OSS or Qwen]
+    C -->|PDF| R[Find the 5 closest chunks] --> G
+    C -->|Image| V[Gemini]
+    W[Tavily web results] -.->|if search is on| G
+    W -.->|if search is on| V
+    G --> A[Reply on screen]
+    V --> A
+    A --> S[(Supabase)]
+```
 
-- **💬 Multi-chat sessions** — create, switch between, rename (auto-titled), and delete conversations, all persisted to Supabase so history survives page reloads.
-- **⚡ Fast LLM responses** — powered by Groq (`llama-3.1-8b-instant` / `llama-3.3-70b-versatile`), with token streaming for a live-typing effect.
-- **📄 PDF RAG (Retrieval-Augmented Generation)** — upload a PDF, and GreenyAI chunks and embeds it (`all-MiniLM-L6-v2`) to answer questions using only the relevant sections instead of the whole document.
-- **🖼️ Image understanding (Vision)** — upload an image and ask questions about it, answered by Gemini (`gemini-2.5-flash`), with support for combining image context with PDF or web context.
-- **🌐 Live web search** — toggle web search on manually, or let GreenyAI auto-detect time-sensitive queries (e.g. "latest", "today", "current price") and pull in fresh results via Tavily, complete with cited sources.
-- **🕒 Always-accurate date/time** — the system prompt is injected with the real current date/time so the model never guesses or relies on training data for "what's today's date."
-- **🔐 Password-gated Admin Panel** — tweak the system prompt, temperature, top-p, and max response tokens without redeploying.
-- **⬇️ Export chat** — download any conversation as a plain `.txt` file.
-- **🎨 Custom UI** — a fully restyled Streamlit interface (dark green theme, pill-style buttons, custom chat bubbles, animated model/status indicators).
+A PDF goes through these steps:
 
----
+1. PyMuPDF reads the text.
+2. The text is cut into chunks of 180 words, with 30 words of overlap.
+3. `all-MiniLM-L6-v2` turns each chunk into an embedding.
+4. Your question is embedded the same way and compared with every chunk by cosine similarity.
+5. The top five chunks go to the model with your question.
 
-##  How It Works
+## Problems I ran into
 
-| Situation | What happens |
+| Problem | What I did |
 |---|---|
-| Plain question, no attachments | Sent straight to Groq with the system prompt + chat history |
-| PDF uploaded & selected | Question is embedded, top matching chunks are retrieved, and only that context is sent to Groq |
-| Image uploaded & selected | Image + question (+ optional PDF/web context) sent to Gemini Vision |
-| Web search toggle ON (or auto-detected) | Tavily fetches live results, which are merged into the prompt sent to Groq/Gemini, and sources are appended to the reply |
+| The embedding model ignores everything after 256 word pieces, so most of a long chunk was never searched. | Cut chunks to 180 words. |
+| Groq's free tier allows 8,000 tokens a minute per model, and long chats went over it. | Send only recent messages: at most 20, and about 12,000 characters. |
+| Matching parts of words started web searches by accident: "know" contains "now". | Match whole words and phrases with a regular expression. |
+| Chat history was lost on refresh, because every visit got a new user ID. | Keep the ID in a browser cookie. |
+| Supabase returns at most 1,000 rows per request, so long histories were cut. | Load the rows page by page. |
+| A failed request left a question with no answer in the database. | Save the question and the answer only after the reply succeeds, and show a Retry button. |
 
-> Note: PDF mode and Image mode are mutually exclusive per message — selecting one automatically turns the other off.
+## Tech stack
 
----
-
-## 🛠️ Tech Stack
-
-| Purpose | Library / Service |
+| Part | Tool |
 |---|---|
-| UI framework | [Streamlit](https://streamlit.io/) |
-| Chat LLM | [Groq](https://groq.com/) (Llama 3.1 / 3.3) |
-| Vision LLM | [Google Gemini](https://ai.google.dev/) (`google-genai`) |
-| Web search | [Tavily](https://tavily.com/) |
-| Embeddings | [Sentence-Transformers](https://www.sbert.net/) (`all-MiniLM-L6-v2`) |
-| PDF parsing | [PyMuPDF](https://pymupdf.readthedocs.io/) (`fitz`) |
-| Persistence | [Supabase](https://supabase.com/) |
-| Numerical ops | NumPy |
+| Interface | Streamlit with custom CSS |
+| Chat models | Groq |
+| Image model | Google Gemini |
+| Web search | Tavily |
+| Embeddings | Sentence Transformers (`all-MiniLM-L6-v2`), NumPy |
+| PDF text | PyMuPDF |
+| Chat storage | Supabase (PostgreSQL) |
 
----
+## Run it on your computer
 
-## 🚀 Getting Started
+You need Python 3.10 or newer, Streamlit 1.56 or newer, a [Groq](https://console.groq.com/) API key and a [Supabase](https://supabase.com/) project. [Gemini](https://aistudio.google.com/) and [Tavily](https://tavily.com/) keys are optional.
 
-### 1. Clone the repository
+**1. Get the code**
 
 ```bash
 git clone https://github.com/Tejakumar02/GreenyAI.git
-cd greenyai
-```
-
-### 2. Create a virtual environment (recommended)
-
-```bash
+cd GreenyAI
 python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
+source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-### 3. Install dependencies
+**2. Create the table.** Run this in the Supabase SQL editor:
 
-```bash
-pip install streamlit groq pymupdf numpy sentence-transformers supabase tavily-python google-genai
+```sql
+create table messages (
+  id bigint generated always as identity primary key,
+  user_id text not null,
+  chat_id text,
+  role text not null,
+  content text
+);
+
+alter table messages enable row level security;
 ```
 
-> `tavily-python` and `google-genai` are optional — the app degrades gracefully (web search / vision features simply turn off) if either isn't installed or its API key is missing.
+Row level security is on with no policies, so the public key cannot read any chats. The app needs the secret (service role) key, which stays on the server.
 
-### 4. Set up Supabase
-
-Create a table named `messages` with (at minimum) the following columns:
-
-| Column | Type |
-|---|---|
-| `id` | `int8` (primary key, auto-increment) |
-| `user_id` | `text` |
-| `chat_id` | `text` (nullable) |
-| `role` | `text` |
-| `content` | `text` |
-
-### 5. Configure secrets
-
-Create `.streamlit/secrets.toml` in the project root:
+**3. Add your keys** in `.streamlit/secrets.toml`. Never commit this file with real keys in it.
 
 ```toml
+GROQ_API_KEY = "..."
 SUPABASE_URL = "https://your-project.supabase.co"
-SUPABASE_KEY = "your-supabase-anon-or-service-key"
+SUPABASE_KEY = "..."        # secret (service role) key
 
-GROQ_API_KEY = "your-groq-api-key"
-
-# Optional — enables the ⚙️ Admin settings panel
-ADMIN_PASSWORD = "your-admin-password"
-
-# Optional — enables 🌐 live web search
-TAVILY_API_KEY = "your-tavily-api-key"
-
-# Optional — enables 🖼️ image / vision support
-GEMINI_API_KEY = "your-gemini-api-key"
+# Optional
+GEMINI_API_KEY = "..."      # image questions
+GEMINI_MODEL = "..."        # use a different Gemini model
+TAVILY_API_KEY = "..."      # web search
+ADMIN_PASSWORD = "..."      # unlocks the settings panel
 ```
 
-### 6. Run the app
+**4. Start it**
 
 ```bash
 streamlit run app.py
 ```
 
-Then open the URL Streamlit prints (usually `http://localhost:8501`).
+## Settings panel
 
----
+With the admin password you can change the system prompt, temperature, top-p and maximum reply length. The changes apply to your own session only.
 
-## 📂 Project Structure
+## Known limits
 
-```
-greenyai/
-├── app.py                  # Main Streamlit application (this file)
-├── .streamlit/
-|__  config.toml
-│   └── secrets.toml        # API keys & config (not committed)
-└── README.md
-├── requirements.txt
-```
+- There is no login. Chats belong to one browser, and clearing cookies starts a new history.
+- PDFs and images are kept only while the page is open. After a refresh the chat is still there, but you need to attach the file again.
+- A summary of a long PDF uses only the five closest chunks, so it can miss parts of the document.
+- Scanned PDFs have no text to read. Attach a page as an image instead.
+- The live app runs on free API plans, so it can hit a rate limit.
 
----
+## Privacy
 
-## ⚙️ Admin Settings
+Messages and the matching parts of your PDFs are sent to Groq, images to Gemini and search questions to Tavily. Chat text is stored in Supabase until you delete the chat. Please don't upload private documents to the live app.
 
-Click **⚙️ Admin settings** in the sidebar and enter the `ADMIN_PASSWORD` to unlock:
+## Next steps
 
-- Custom **system prompt**
-- **Temperature** (0.0–2.0)
-- **Top-p** (0.05–1.0)
-- **Max response tokens** (128–4096)
-- Clear the currently active document from memory
+- Summarize the whole PDF, section by section
+- Show page numbers with answers from a PDF
+- Add unit tests for chunking, history trimming and search detection
+- Add login
 
----
+## License
 
-## 🗺️ Roadmap Ideas
-
-- [ ] Support additional LLM providers (OpenAI, Anthropic, etc.)
-- [ ] Multi-document RAG (search across several PDFs at once)
-- [ ] User authentication (replace anonymous `user_id`)
-- [ ] Streaming support for Gemini vision responses
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-## 🙏 Acknowledgements
-
-- [Groq](https://groq.com/) for blazing-fast LLM inference
-- [Google Gemini](https://ai.google.dev/) for vision capabilities
-- [Tavily](https://tavily.com/) for web search
-- [Supabase](https://supabase.com/) for persistence
-- [Sentence-Transformers](https://www.sbert.net/) for embeddings
+[MIT](LICENSE)
